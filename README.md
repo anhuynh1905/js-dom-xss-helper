@@ -133,21 +133,16 @@ Instead of manually reading huge minified bundles, let DOM XSS Hunter extract co
 
 ---
 
-### Step 7 — Verify Reachability in Browser DevTools (No XSS Payloads)
-Once static analysis + Hai narrow a target down to a handful of real candidates, use the **Verify (DevTools)** tab to confirm live runtime reachability without reading the whole bundle or injecting unsafe payloads:
+### Step 7 — Verify Reachability in Browser / DevTools (No XSS Payloads)
+Once static analysis + Hai narrow a target down to a handful of real candidates, open the **Verify (DevTools)** tab (or right-click a finding) — DOM XSS Hunter automatically resolves the **Originating Page URL** (from parent HTML pages and HTTP `Referer` headers), generates a **benign alphanumeric canary** (`dxh_trace_...`), and extracts nearby query/storage/`event.data` parameter names:
 
-1. Select a finding and open the **Verify (DevTools)** tab (or right-click → **Copy DevTools Tracer JS (Canary)**).
-2. Note the generated **Benign Canary** (e.g., `dxh_trace_a1b2c3d4`) and any auto-detected parameter/key hints (e.g., `query param: returnUrl`, `storage key: theme`, `event.data field: redirect`).
-3. Choose the right check based on *when* the sink executes:
-   - **Post-load flows (SPA routes, `hashchange`, clicks, `postMessage`):**
-     1. Click **Copy Tracer JS** and paste it into the target page's **DevTools Console**.
-     2. Optional toggles: check **Pause on hit (debugger)** to break in DevTools when the canary hits the sink, or **Log all sink calls** to inspect every call to that sink.
-     3. Put the benign `dxh_trace_...` canary into the indicated source (e.g., URL `#dxh_trace_...` or `?param=dxh_trace_...`) and trigger the action.
-     4. If reachable, Console prints a red **`[DOM XSS Hunter] CANARY HIT`** group with the incoming value preview and a clickable **`console.trace()`** stack trace pointing straight to the exact line in DevTools Sources.
-     5. Inspect all captured hits via `window.__dxhHits`, and run `window.__dxhRestore()` when finished to cleanly remove all hooks.
-   - **Initial page-load flows (runs before you can paste into Console):**
-     1. Use the **DevTools Sources Breakpoint / Logpoint** shown in the top box (open the file in DevTools **Sources**, click `{}` Pretty-Print if minified, right-click the line → **Add logpoint...**, and paste the copied logpoint expression). Breakpoints/logpoints persist across page reloads.
-     2. Or open the target in **Burp Suite Pro's embedded browser with DOM Invader** enabled, which instruments sources → sinks before any script executes.
+1. **Fastest workflow — Burp Browser + DOM Invader (survives page reloads, zero Console re-pasting):**
+   1. Click **Copy Canary** and paste it once into **Burp Browser → DOM Invader**'s canary box (turn DOM Invader **ON**).
+   2. Click **Copy Canary URL** (or right-click the finding → **Copy Canary Test URL**) and open that single URL in Burp Browser.
+   3. Because DOM Invader hooks sources → sinks *before* page JS executes, it catches both initial page-load and SPA flows immediately without re-crawling the site.
+2. **External Browser / DevTools Console workflow:**
+   - **In-page / SPA flows (`hashchange`, SPA routes, clicks, `postMessage`):** Click **Copy Tracer JS**, paste into **DevTools Console** on the originating page, and trigger the feature (for `location.hash` findings you can simply run `window.__dxhTriggerHash()` in Console to fire `hashchange` in-place without reloading!). When hit, Console prints a red **`[DOM XSS Hunter] CANARY HIT`** group with a clickable `console.trace()` stack trace. Run `window.__dxhRestore()` to unhook.
+   - **Full page-load flows outside Burp Browser:** Check **Userscript (survives reload)** to wrap the tracer with `@run-at document-start` (for Tampermonkey/Violentmonkey pre-load hooking), or click **Copy Logpoint** and add a persistent **DevTools Sources** logpoint on the indicated file & line.
 
 ---
 
